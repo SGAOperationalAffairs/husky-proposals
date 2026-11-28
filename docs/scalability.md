@@ -88,14 +88,22 @@ SGAuth's sign-in emails (verification, reset) come from SGAuth's own account, no
 
 | Layer | Choice |
 |---|---|
-| Provider | **Resend.** Free tier during the pilot. **Pro (about $20 a month for 50,000 emails) before the full launch,** ideally one shared SGA account with a separate sending domain per product. |
+| Provider | **Resend, for now.** The free tier caps sending at 100 a day, and a paid plan removes that cap. The provider decision is open, with the options and the open question in `docs/scalability.md` (see Scope update below). |
 | In code | One provider-neutral `sendEmail()` function, so switching to Amazon SES (about $0.10 per 1,000) later changes one file. SES is the exit if volume or cost ever grows 10 times. |
 | Sender | A dedicated subdomain, for example `updates.northeasternsga.com`, with SPF, DKIM, DMARC, and one-click unsubscribe headers. Kept separate so complaints about digests cannot hurt SGAuth's sign-in email. |
 | Queue | An outbox table in our database. Every email is a row with a type, a priority, a dedupe key so nothing sends twice, and a retry count. Emails are sent first in, first out within each priority. When a limit is hit, emails wait and retry. None are dropped. |
 | Priorities | 1. Decision on a student's own post, sent first in each run. 2. Reviewer reminders. 3. Digests. |
 | Sending | Every email, decisions included, is sent by a worker that a scheduled GitHub Actions job calls every 15 minutes (#210), so a decision email goes out on the next scheduled run, usually within 15 minutes and later if GitHub runs the schedule late. That is fine for a review that takes 2 to 3 days. Each run sends up to 50 emails, paced under Resend's per-second limit. For now Resend's own limit is the daily budget: a 429 makes the run stop, and the unsent rows wait (an hour for a daily quota) and are retried, never dropped. A budget we set ourselves, counted in Postgres so every server instance shares one count, comes later if we want to hold room for priority mail. Sending a decision right after the database write would be a separate change. |
-| Weekly digest | **The default.** Students can choose "as it happens" (at most one email a day) or "off." Each student is assigned a weekday, so a weekly digest to 1,500 students goes out as about 215 a day instead of one burst. |
+| Weekly digest | **Off for the beta** (scope update below). The weekly follower digest is paused until #310 lands. The design below is kept for a later decision: each student is assigned a weekday, so a weekly digest to 1,500 students would go out as about 215 a day instead of one burst. |
 | Bounces | A Resend delivery webhook marks bounced or complaining addresses and stops sending to them. Aplio has a working example in `app/api/webhooks/resend`. |
+
+### Scope update (November 25, 2026)
+
+- **Email is limited to two kinds:** decisions on a student's own post, and reminders to one campus affairs address. Follower updates appear on the site, and broad updates go through the SGA newsletter.
+- **Follower email is off** until the pause is lifted (#310). The weekly digest design above is kept for a later decision.
+- **Reviewer reminders** go to one shared address, not to each leader (#311).
+- **Decisions come first:** a share of the daily send allowance is held back for them (#312).
+- **Provider:** the free tier caps sending at 100 a day. Options are a paid Resend plan, Amazon SES, or another provider. The decision is open.
 
 **Open question:** does supporting an idea also follow it? With weekly digests the cost is manageable either way, so this is mostly about what students expect.
 
