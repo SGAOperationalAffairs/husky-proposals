@@ -19,7 +19,7 @@ import { COST_LABELS, SCALE_LABELS, TIME_LABELS } from "@/core/ideaFacts";
 import { PENDING_LIMIT, PENDING_LIMIT_REASON, RESUBMIT_LIMIT_REASON } from "@/core/review";
 import { BOARD_FOR_CATEGORY, CATEGORIES, parsePostIdea } from "@/core/postIdea";
 import { clearDraft, loadDraft, saveDraft, type PostDraft } from "./draft";
-import { FIELD_MESSAGES, postMessage, RESUBMIT_SIGNED_OUT } from "./messages";
+import { FIELD_MESSAGES, POSTING_PAUSED_NOTICE, postMessage, RESUBMIT_SIGNED_OUT } from "./messages";
 import { PendingCount } from "./PendingCount";
 import type { SimilarIdeaData } from "./present";
 import { SimilarIdeas } from "./SimilarIdeas";
@@ -89,6 +89,9 @@ type Props = {
   iconAlign?: "above" | "inline";
   // Public ideas to match the title against while typing (#55). Not used when editing.
   similarIdeas?: SimilarIdeaData[];
+  // SGA turned off new posts (#213). Read on the server for each request. The fields and the
+  // submit button are disabled and a notice says why; withdraw still works.
+  postingPaused?: boolean;
 };
 
 export function PostForm({
@@ -97,13 +100,15 @@ export function PostForm({
   boardTiles = "grid",
   iconAlign = "inline",
   similarIdeas = [],
+  postingPaused = false,
 }: Props) {
   const [values, setValues] = useState<Values>(edit?.values ?? EMPTY);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const ids = useId();
-  const blocked = pendingCount !== null && pendingCount >= PENDING_LIMIT;
+  const atLimit = pendingCount !== null && pendingCount >= PENDING_LIMIT;
   const formRef = useRef<HTMLFormElement>(null);
   const limitRef = useRef<HTMLParagraphElement>(null);
+  const pausedRef = useRef<HTMLParagraphElement>(null);
   const focusFirstError = useRef(false);
   const confirmationRef = useRef<HTMLHeadingElement>(null);
   const withdrawnRef = useRef<HTMLHeadingElement>(null);
@@ -122,6 +127,10 @@ export function PostForm({
   const saved = phase === "saved";
   const withdrawn = phase === "withdrawn";
   const done = saved || withdrawn;
+  // The paused notice replaces the pending-limit one when both apply (#213). Once a post is
+  // saved or withdrawn the confirmation is what the page shows.
+  const paused = postingPaused && !done;
+  const blocked = atLimit || paused;
 
   const boardCode = isCategory(values.category) ? BOARD_FOR_CATEGORY[values.category] : undefined;
   const board = boardCode ? BOARDS[boardCode] : undefined;
@@ -145,7 +154,7 @@ export function PostForm({
   useEffect(() => {
     if (!picked || (editing && !boardChanged.current)) return;
     const target = blocked
-      ? limitRef.current
+      ? (pausedRef.current ?? limitRef.current)
       : formRef.current?.querySelector<HTMLElement>("input:not([type='checkbox'])");
     target?.focus();
   }, [picked, blocked, editing]);
@@ -232,11 +241,28 @@ export function PostForm({
   const editPath = ideaId ? `/me/ideas/${ideaId}/edit` : undefined;
   // Only ids that render: no count line for a visitor, no limit line below the limit.
   const describedBy =
-    [pendingCount !== null && `${ids}-pending`, blocked && `${ids}-limit`].filter(Boolean).join(" ") ||
-    undefined;
+    [
+      pendingCount !== null && `${ids}-pending`,
+      paused && `${ids}-paused`,
+      atLimit && !paused && `${ids}-limit`,
+    ]
+      .filter(Boolean)
+      .join(" ") || undefined;
 
   return (
     <div className="flex flex-col gap-8">
+      {/* Above the board panel, so a visitor who has not picked a board sees it too (#213). */}
+      {paused && (
+        <p
+          id={`${ids}-paused`}
+          role="status"
+          tabIndex={-1}
+          ref={pausedRef}
+          className="bordered p-card font-semibold"
+        >
+          {POSTING_PAUSED_NOTICE}
+        </p>
+      )}
       <form
         noValidate
         onSubmit={onSubmit}
@@ -282,6 +308,7 @@ export function PostForm({
                     <button
                       key={c}
                       type="button"
+                      disabled={paused}
                       data-board={option.color}
                       onClick={() => set("category", c)}
                       className={`board-accent board-shift bg-accent p-card text-left text-on-accent motion-safe:transition-transform motion-safe:duration-300 motion-safe:hover:-translate-y-1 ${boardTiles === "line" ? "w-48 shrink-0" : ""}`}
@@ -361,7 +388,7 @@ export function PostForm({
               {boardDiffers && board && (
                 <p className="text-muted">A different board will review it: {board.category}.</p>
               )}
-              {blocked && (
+              {atLimit && !paused && (
                 <p
                   id={`${ids}-limit`}
                   role="status"

@@ -55,6 +55,8 @@ export type NewPost = PostFields & {
 };
 
 export type PostStore = {
+  // The site-wide switch that turns off new posts (#213).
+  postingPaused(): Promise<boolean>;
   // Serializes this author's posts until the transaction ends, so the count below cannot
   // be read stale by a second post at once (#257).
   lockPendingPosts(authorId: string): Promise<void>;
@@ -66,6 +68,7 @@ export type PostStore = {
 export type SubmitResult =
   | { ok: true; id: string }
   | { ok: false; error: { code: "signed_out" } }
+  | { ok: false; error: { code: "posting_paused" } }
   | { ok: false; error: { code: "invalid"; fields: string[] } }
   | { ok: false; error: { code: "pending_limit"; limit: number } };
 
@@ -76,6 +79,8 @@ export async function submitPost(
   now: Date,
 ): Promise<SubmitResult> {
   if (!session) return { ok: false, error: { code: "signed_out" } };
+  // Checked here, in the action, so a form that was bypassed is stopped too (#213).
+  if (await store.postingPaused()) return { ok: false, error: { code: "posting_paused" } };
 
   const parsed = parsePostIdea(raw);
   if (!parsed.success) {

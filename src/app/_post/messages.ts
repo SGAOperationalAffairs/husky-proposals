@@ -10,6 +10,11 @@ export type PostCode =
   ErrorCode<typeof postIdea> | ErrorCode<typeof resubmitIdea> | ErrorCode<typeof withdrawIdea>;
 
 export const TRY_AGAIN = "That didn't go through. Try again.";
+
+// Shown on the post and edit forms while new posts are off, and as the error line when the
+// switch is flipped under a form that is already open (#213).
+export const POSTING_PAUSED_NOTICE =
+  "Posting is paused for now. You can still support ideas and follow what happens next. Check back soon.";
 const CHANGED = "This post changed while you were editing. Reload the page to see where it stands.";
 
 // Field names as the rules module reports them, mapped to the plain message a student sees.
@@ -27,6 +32,7 @@ const TEXT: Record<PostCode, string> = {
   signed_out: "Sign in to post your idea. We kept what you wrote, so you can send it once you are back.",
   invalid: TRY_AGAIN,
   pending_limit: `You have ${PENDING_LIMIT} posts waiting for review. You can post again once one is reviewed.`,
+  posting_paused: POSTING_PAUSED_NOTICE,
   cross_origin: TRY_AGAIN,
   // A throw on dev or preview (#191); the floater shows the detail.
   unexpected: TRY_AGAIN,

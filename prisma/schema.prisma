@@ -481,6 +481,17 @@ model SendBudget {
   @@map("send_budget")
 }
 
+// Site-wide switches (#213). There is one row, id 1 (a check constraint in the
+// migration enforces it), and the migration inserts it. A null posting_paused_at
+// means posting is open, which is the default.
+model SiteSetting {
+  id              Int       @id @default(1)
+  postingPausedAt DateTime? @map("posting_paused_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  @@map("site_settings")
+}
+
 // ---------------------------------------------------------------------------
 // Privacy
 // ---------------------------------------------------------------------------

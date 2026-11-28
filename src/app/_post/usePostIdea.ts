@@ -48,6 +48,11 @@ export function usePostIdea(ideaId?: string) {
         // another tab. Refresh so the count and the blocked state catch up (#96).
         router.refresh();
       }
+      if (error.code === "posting_paused") {
+        // The switch was flipped after the page loaded. Refresh so the notice and the
+        // disabled form appear; the typed values stay in the form's state (#213).
+        router.refresh();
+      }
       if (error.code === "signed_out") {
         onSignedOut?.();
         setPhase("signed_out");

@@ -3,7 +3,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { parsePostIdea } from "@/core/postIdea";
 import { PENDING_LIMIT_REASON, RESUBMIT_LIMIT_REASON, pendingPostsText } from "@/core/review";
 import { loadDraft, saveDraft } from "./draft";
+import { POSTING_PAUSED_NOTICE } from "./messages";
 import { PostForm } from "./PostForm";
+import { SAMPLE_OWN_POST } from "./sample";
 import { postIdea, resubmitIdea, withdrawIdea } from "./actions";
 
 // The post form (#55): a board is picked first, then the rest of the form opens.
@@ -93,6 +95,67 @@ describe("PostForm, board first", () => {
     pickBoard(/^Green Initiatives/);
     expect((screen.getByLabelText(/^Title/) as HTMLInputElement).value).toBe("Later dining hours");
     expect(screen.getByRole("form", { name: "Post an idea" }).getAttribute("data-board")).toBe("green");
+  });
+});
+
+describe("PostForm while posting is paused (#213)", () => {
+  it("shows the notice above the board tiles and disables every tile", () => {
+    render(<PostForm pendingCount={0} postingPaused />);
+    expect(screen.getByRole("status").textContent).toBe(POSTING_PAUSED_NOTICE);
+    const tiles = screen.getByRole("group").querySelectorAll("button");
+    expect(tiles.length).toBe(5);
+    for (const tile of tiles) expect(tile.matches(":disabled")).toBe(true);
+  });
+
+  it("shows the notice to a visitor too, who has no pending count", () => {
+    render(<PostForm pendingCount={null} postingPaused />);
+    expect(screen.getByRole("status").textContent).toBe(POSTING_PAUSED_NOTICE);
+  });
+
+  it("disables the fields and the submit button, and describes the button with the notice", () => {
+    render(
+      <PostForm
+        pendingCount={0}
+        postingPaused
+        edit={{ ideaId: "idea-1", values: { ...SAMPLE_OWN_POST.values } }}
+      />,
+    );
+    expect(screen.getByLabelText(/^Title/).matches(":disabled")).toBe(true);
+    const send = screen.getByRole("button", { name: "Send for review again" });
+    expect(send.getAttribute("aria-disabled")).toBe("true");
+    const described = send.getAttribute("aria-describedby")!.split(" ");
+    expect(described.map((id) => document.getElementById(id)?.textContent).join(" ")).toContain(
+      POSTING_PAUSED_NOTICE,
+    );
+  });
+
+  it("keeps Withdraw enabled in the edit form", () => {
+    render(
+      <PostForm
+        pendingCount={0}
+        postingPaused
+        edit={{ ideaId: "idea-1", values: { ...SAMPLE_OWN_POST.values } }}
+      />,
+    );
+    expect(screen.getByRole("button", { name: "Withdraw post" }).matches(":disabled")).toBe(false);
+  });
+
+  it("replaces the pending-limit notice when both apply", () => {
+    render(
+      <PostForm
+        pendingCount={3}
+        postingPaused
+        edit={{ ideaId: "idea-1", values: { ...SAMPLE_OWN_POST.values } }}
+      />,
+    );
+    expect(screen.getByRole("status").textContent).toBe(POSTING_PAUSED_NOTICE);
+    expect(screen.queryByText(RESUBMIT_LIMIT_REASON)).toBeNull();
+  });
+
+  it("changes nothing when posting is open", () => {
+    render(<PostForm pendingCount={0} />);
+    expect(screen.queryByText(POSTING_PAUSED_NOTICE)).toBeNull();
+    expect(screen.getByRole("button", { name: /^Dining/ }).matches(":disabled")).toBe(false);
   });
 });
 

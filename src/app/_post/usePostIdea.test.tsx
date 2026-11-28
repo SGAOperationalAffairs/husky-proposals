@@ -15,6 +15,7 @@ vi.mock("./actions", () => ({
 const refresh = vi.fn();
 vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 
+import { POSTING_PAUSED_NOTICE } from "./messages";
 import { usePostIdea } from "./usePostIdea";
 
 let disable: (() => void) | undefined;
@@ -96,6 +97,7 @@ describe("usePostIdea error reporting (#207)", () => {
 
   it.each([
     ["pending_limit", { code: "pending_limit", limit: 3 }],
+    ["posting_paused", { code: "posting_paused" }],
     ["cross_origin", { code: "cross_origin" }],
     ["signed_out", { code: "signed_out" }],
     ["invalid", { code: "invalid", fields: ["title"] }],
@@ -119,6 +121,13 @@ describe("usePostIdea page refresh (#96)", () => {
     postIdea.mockResolvedValue({ ok: false, error: { code: "pending_limit", limit: 3 } });
     await click();
     expect(refresh).toHaveBeenCalledTimes(1);
+  });
+
+  it("refreshes when the server says posting is paused (#213)", async () => {
+    postIdea.mockResolvedValue({ ok: false, error: { code: "posting_paused" } });
+    await click();
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(screen.getByText(POSTING_PAUSED_NOTICE)).toBeTruthy();
   });
 
   it.each([

@@ -30,6 +30,8 @@ export type ResubmitWrite = {
 export type WithdrawWrite = { ideaId: string; from: "pending" | "declined" };
 
 export type OwnPostStore = {
+  // The site-wide switch that turns off new posts (#213). A resubmit is a new post to review.
+  postingPaused(): Promise<boolean>;
   find(ideaId: string): Promise<OwnPostTarget | null>;
   // The same per-author lock a new post takes, since a resubmit adds a pending post (#257).
   lockPendingPosts(authorId: string): Promise<void>;
@@ -40,7 +42,11 @@ export type OwnPostStore = {
 };
 
 export type OwnPostError =
-  { code: "invalid"; fields: string[] } | { code: "not_found" } | { code: "already_changed" } | ReviewError;
+  | { code: "invalid"; fields: string[] }
+  | { code: "not_found" }
+  | { code: "already_changed" }
+  | { code: "posting_paused" }
+  | ReviewError;
 
 export type ResubmitResult = { ok: true; id: string; version: number } | { ok: false; error: OwnPostError };
 export type WithdrawResult = { ok: true; id: string } | { ok: false; error: OwnPostError };
@@ -60,6 +66,9 @@ export async function resubmitPost(
   raw: unknown,
   now: Date,
 ): Promise<ResubmitResult> {
+  // First, so nothing is read about the post while posting is off (#213). Withdraw never asks.
+  if (await store.postingPaused()) return fail({ code: "posting_paused" });
+
   const parsed = resubmitPostSchema.safeParse(raw);
   if (!parsed.success) return fail({ code: "invalid", fields: invalidFields(parsed.error) });
   const { ideaId, ...input } = parsed.data;

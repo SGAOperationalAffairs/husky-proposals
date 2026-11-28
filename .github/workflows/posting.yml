@@ -1,0 +1,113 @@
+# Pause or resume new posts (#213). Run by hand from the Actions tab: it calls a
+# secret-protected route on the site, which flips the `posting_paused_at` setting in the
+# database. No deploy is needed, and the next page load shows the change.
+#
+# Why it is built this way:
+# - The setting is in the database, not an environment variable, because changing a Vercel
+#   variable needs a redeploy and this switch is for when something is going wrong now.
+# - It reuses the scheduled jobs' environments and secrets (jobs.yml): `dev-jobs` and
+#   `production-jobs` each hold `JOBS_SECRET`, the variable `SITE_URL`, and, only when Vercel's
+#   deployment protection is on, the secret `VERCEL_BYPASS`.
+# - The production job is deliberately not behind `PRODUCTION_JOBS`: an emergency stop has to
+#   work whenever production is live, even with the schedules off.
+# - Secrets reach each step through `env:`, never inlined in the command. The JSON reply is the
+#   audit line in the log, and the run history shows who flipped the switch and when.
+# - No `continue-on-error`. A non-2xx reply fails the run.
+# - It runs only from the default branch (`dev`), which the environments' branch rule allows.
+#   The production route exists only once the code is released to `main`.
+name: posting
+
+on:
+  workflow_dispatch:
+    inputs:
+      site:
+        description: Which site
+        type: choice
+        options:
+          - dev
+          - production
+        required: true
+      action:
+        description: Pause new posts, or let them resume
+        type: choice
+        options:
+          - pause
+          - resume
+        required: true
+
+permissions:
+  contents: read
+
+# Two flips at once would race. A running flip is never cancelled.
+concurrency:
+  group: posting
+  cancel-in-progress: false
+
+jobs:
+  dev:
+    if: inputs.site == 'dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    environment: dev-jobs
+    steps:
+      - name: Check the settings are set
+        env:
+          JOBS_SECRET: ${{ secrets.JOBS_SECRET }}
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: |
+          if [ -z "$JOBS_SECRET" ]; then
+            echo "::error::JOBS_SECRET is not set on the dev-jobs environment"
+            exit 1
+          fi
+          if [ -z "$SITE_URL" ]; then
+            echo "::error::SITE_URL is not set on the dev-jobs environment"
+            exit 1
+          fi
+      - name: Set posting
+        env:
+          JOBS_SECRET: ${{ secrets.JOBS_SECRET }}
+          SITE_URL: ${{ vars.SITE_URL }}
+          VERCEL_BYPASS: ${{ secrets.VERCEL_BYPASS }}
+          ACTION: ${{ inputs.action }}
+        run: |
+          set --
+          if [ -n "$VERCEL_BYPASS" ]; then
+            set -- -H "x-vercel-protection-bypass: $VERCEL_BYPASS"
+          fi
+          curl --fail-with-body --silent --show-error --max-time 30 -X POST \
+            -H "Authorization: Bearer $JOBS_SECRET" "$@" \
+            "$SITE_URL/api/jobs/posting/$ACTION"
+
+  production:
+    if: inputs.site == 'production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    environment: production-jobs
+    steps:
+      - name: Check the settings are set
+        env:
+          JOBS_SECRET: ${{ secrets.JOBS_SECRET }}
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: |
+          if [ -z "$JOBS_SECRET" ]; then
+            echo "::error::JOBS_SECRET is not set on the production-jobs environment"
+            exit 1
+          fi
+          if [ -z "$SITE_URL" ]; then
+            echo "::error::SITE_URL is not set on the production-jobs environment"
+            exit 1
+          fi
+      - name: Set posting
+        env:
+          JOBS_SECRET: ${{ secrets.JOBS_SECRET }}
+          SITE_URL: ${{ vars.SITE_URL }}
+          VERCEL_BYPASS: ${{ secrets.VERCEL_BYPASS }}
+          ACTION: ${{ inputs.action }}
+        run: |
+          set --
+          if [ -n "$VERCEL_BYPASS" ]; then
+            set -- -H "x-vercel-protection-bypass: $VERCEL_BYPASS"
+          fi
+          curl --fail-with-body --silent --show-error --max-time 30 -X POST \
+            -H "Authorization: Bearer $JOBS_SECRET" "$@" \
+            "$SITE_URL/api/jobs/posting/$ACTION"

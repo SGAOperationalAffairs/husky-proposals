@@ -28,10 +28,11 @@ const valid = {
   anonymous: false,
 };
 
-function fakeStore(pendingNow = 0) {
+function fakeStore(pendingNow = 0, paused = false) {
   const created: { author: { id: string }; post: NewPost }[] = [];
   const calls: string[] = [];
   const store: PostStore = {
+    postingPaused: async () => paused,
     lockPendingPosts: async () => {
       calls.push("lock");
     },
@@ -61,6 +62,25 @@ describe("submitPost (#54)", () => {
     await submitPost(store, null, valid, NOW);
     await submitPost(store, STUDENT, { ...valid, title: "" }, NOW);
     expect(calls).toEqual([]);
+  });
+
+  it("rejects a valid post while posting is paused, and writes nothing (#213)", async () => {
+    const { store, created, calls } = fakeStore(0, true);
+    const result = await submitPost(store, STUDENT, valid, NOW);
+    expect(result).toEqual({ ok: false, error: { code: "posting_paused" } });
+    expect(created).toHaveLength(0);
+    expect(calls).toEqual([]);
+  });
+
+  it("still asks a signed-out visitor to sign in while paused (#213)", async () => {
+    const { store } = fakeStore(0, true);
+    expect(await submitPost(store, null, valid, NOW)).toEqual({ ok: false, error: { code: "signed_out" } });
+  });
+
+  it("answers paused before it parses, so an invalid post sees the pause (#213)", async () => {
+    const { store } = fakeStore(0, true);
+    const result = await submitPost(store, STUDENT, { ...valid, title: "" }, NOW);
+    expect(result).toEqual({ ok: false, error: { code: "posting_paused" } });
   });
 
   it("refuses a signed-out visitor and writes nothing", async () => {
