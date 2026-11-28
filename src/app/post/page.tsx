@@ -6,6 +6,7 @@ import { usesSampleIdeas } from "@/app/_ideas/source";
 import { PostForm } from "@/app/_post/PostForm";
 import { POST_INTRO } from "@/app/_post/intro";
 import { pendingCountFor } from "@/app/_post/pendingPosts";
+import { postingPausedNow } from "@/app/_post/posting";
 import { toSimilarIdeas } from "@/app/_post/present";
 import { getSession } from "@/auth/session";
 import { Button } from "@/components/Button";
@@ -48,10 +49,13 @@ async function PostFormWithCount() {
   await connection();
   const similarIdeas = toSimilarIdeas(await listWall());
   const session = await getSession();
-  const pendingCount = usesSampleIdeas(env())
-    ? session
-      ? 0
-      : null
-    : await pendingCountFor(session, prismaPostStore(db()).countPending);
-  return <PostForm pendingCount={pendingCount} similarIdeas={similarIdeas} />;
+  const [pendingCount, postingPaused] = await Promise.all([
+    usesSampleIdeas(env())
+      ? session
+        ? 0
+        : null
+      : pendingCountFor(session, prismaPostStore(db()).countPending),
+    postingPausedNow(),
+  ]);
+  return <PostForm pendingCount={pendingCount} similarIdeas={similarIdeas} postingPaused={postingPaused} />;
 }

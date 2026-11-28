@@ -6,6 +6,7 @@ import { requireSignedIn } from "@/auth/gate";
 import { usesSampleIdeas } from "@/app/_ideas/source";
 import { EditPostView } from "@/app/_post/EditPostView";
 import { toEditPost, type EditPostData } from "@/app/_post/present";
+import { postingPausedNow } from "@/app/_post/posting";
 import { SAMPLE_OWN_POST } from "@/app/_post/sample";
 import { Button } from "@/components/Button";
 import { PAGE } from "@/components/pageTransition";
@@ -43,8 +44,8 @@ async function EditPost({ params }: { params: PageProps<"/me/ideas/[id]/edit">["
   await connection();
   const { id } = await params;
   const session = await requireSignedIn(`/me/ideas/${id}/edit`);
-  const { data, pendingCount } = await read(session, id);
-  return <EditPostView data={data} pendingCount={pendingCount} />;
+  const { data, pendingCount, postingPaused } = await read(session, id);
+  return <EditPostView data={data} pendingCount={pendingCount} postingPaused={postingPaused} />;
 }
 
 // Local runs and browser tests have no database (usesSampleIdeas): one invented declined
@@ -52,16 +53,17 @@ async function EditPost({ params }: { params: PageProps<"/me/ideas/[id]/edit">["
 async function read(
   session: Awaited<ReturnType<typeof requireSignedIn>>,
   id: string,
-): Promise<{ data: EditPostData; pendingCount: number }> {
+): Promise<{ data: EditPostData; pendingCount: number; postingPaused: boolean }> {
   if (usesSampleIdeas(env())) {
     if (id !== SAMPLE_OWN_POST.ideaId) notFound();
-    return { data: SAMPLE_OWN_POST, pendingCount: 1 };
+    return { data: SAMPLE_OWN_POST, pendingCount: 1, postingPaused: false };
   }
   const viewer = { user: { id: session.user.id }, roles: session.roles };
-  const [idea, pendingCount] = await Promise.all([
+  const [idea, pendingCount, postingPaused] = await Promise.all([
     ownPostById(db(), viewer, id),
     prismaPostStore(db()).countPending(session.user.id),
+    postingPausedNow(),
   ]);
   if (!idea) notFound();
-  return { data: toEditPost(idea), pendingCount };
+  return { data: toEditPost(idea), pendingCount, postingPaused };
 }

@@ -1,10 +1,11 @@
 import type { OwnPostStore } from "@/app/_post/ownPost";
 import { Prisma } from "@/generated/prisma/client";
+import { readPostingPaused } from "./siteSettings";
 import { lockPendingPosts } from "./sql/lockPendingPosts";
 
 // The Prisma store for an author's resubmit and withdraw (#56). Handed a transaction
 // client, so the guarded idea write and the new revision land together or not at all.
-type Tx = Pick<Prisma.TransactionClient, "idea" | "ideaRevision" | "$queryRaw">;
+type Tx = Pick<Prisma.TransactionClient, "idea" | "ideaRevision" | "siteSetting" | "$queryRaw">;
 
 const targetSelect = {
   id: true,
@@ -15,6 +16,8 @@ const targetSelect = {
 
 export function prismaOwnPostStore(tx: Tx): OwnPostStore {
   return {
+    postingPaused: () => readPostingPaused(tx),
+
     find: async (ideaId) => {
       const idea = await tx.idea.findUnique({ where: { id: ideaId }, select: targetSelect });
       const revision = idea?.revisions[0];

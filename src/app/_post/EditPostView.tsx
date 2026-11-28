@@ -7,7 +7,7 @@ import { PostForm } from "./PostForm";
 // form. A taken-down post gets its reason and no form (#286). Any other status (a reload
 // after sending, or an old link) gets a line saying where the post stands, and no form.
 // No white panel: the form sits on the page, like /post.
-type Props = { data: EditPostData; pendingCount: number };
+type Props = { data: EditPostData; pendingCount: number; postingPaused?: boolean };
 
 const STANDING = {
   pending: {
@@ -29,7 +29,7 @@ const STANDING = {
   },
 } as const;
 
-export function EditPostView({ data, pendingCount }: Props) {
+export function EditPostView({ data, pendingCount, postingPaused = false }: Props) {
   if (data.reviewStatus !== "declined") {
     const { title, text } = STANDING[data.reviewStatus];
     return (
@@ -73,7 +73,11 @@ export function EditPostView({ data, pendingCount }: Props) {
         <p>{data.reason ?? "The reviewer did not leave a reason."}</p>
         <p className="text-muted">Change what the reviewer asked for, then send it for review again.</p>
       </section>
-      <PostForm pendingCount={pendingCount} edit={{ ideaId: data.ideaId, values: data.values }} />
+      <PostForm
+        pendingCount={pendingCount}
+        edit={{ ideaId: data.ideaId, values: data.values }}
+        postingPaused={postingPaused}
+      />
     </>
   );
 }

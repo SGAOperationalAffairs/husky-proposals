@@ -17,6 +17,7 @@ describe("post messages (#181)", () => {
       "not_found",
       "own_post",
       "pending_limit",
+      "posting_paused",
       "reason_required",
       "signed_out",
       "unexpected",
@@ -33,6 +34,12 @@ describe("post messages (#181)", () => {
     expect(postMessage("not_editable")).toBe("This idea was approved, so it can no longer be edited.");
     expect(postMessage("not_found")).toBe("We could not find this post. It may have been withdrawn.");
     expect(postMessage("already_changed")).toBe(postMessage("invalid_transition"));
+  });
+
+  it("tells a student posting is paused, and that support still works (#213)", () => {
+    expect(postMessage("posting_paused")).toBe(
+      "Posting is paused for now. You can still support ideas and follow what happens next. Check back soon.",
+    );
   });
 
   it("maps fields to their copy and reports a form-level error apart", () => {

@@ -1,6 +1,7 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { EditPostView } from "./EditPostView";
+import { POSTING_PAUSED_NOTICE } from "./messages";
 import { SAMPLE_OWN_POST } from "./sample";
 
 // The edit page's body (#128): the reviewer's reason before the form for a declined
@@ -31,6 +32,17 @@ describe("EditPostView (#128)", () => {
     render(<EditPostView data={SAMPLE_OWN_POST} pendingCount={1} />);
     expect((screen.getByLabelText(/^Title/) as HTMLInputElement).value).toBe(SAMPLE_OWN_POST.values.title);
     expect(screen.getByText("You have 1 pending post. Students can have up to 3.")).toBeTruthy();
+  });
+
+  it("paused: shows the notice, keeps the reason, disables Send again, and keeps Withdraw (#213)", () => {
+    render(<EditPostView data={SAMPLE_OWN_POST} pendingCount={0} postingPaused />);
+    expect(screen.getByRole("status").textContent).toBe(POSTING_PAUSED_NOTICE);
+    expect(screen.getByText(SAMPLE_OWN_POST.reason!)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Send for review again" }).getAttribute("aria-disabled")).toBe(
+      "true",
+    );
+    expect(screen.getByLabelText(/^Title/).matches(":disabled")).toBe(true);
+    expect(screen.getByRole("button", { name: "Withdraw post" }).matches(":disabled")).toBe(false);
   });
 
   it("says so when the reviewer left no reason", () => {

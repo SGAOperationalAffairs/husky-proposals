@@ -6,11 +6,13 @@ import { rolesFromPositions } from "@/core/positions";
 // store is touched. The headers, session, and stores are fakes.
 const IDEA = "00000000-0000-4000-8000-000000000101";
 const store = {
+  postingPaused: vi.fn(async () => false),
   lockPendingPosts: vi.fn(async () => {}),
   countPending: vi.fn(async () => 0),
   create: vi.fn(async () => ({ id: "idea-1" })),
 };
 const ownStore = {
+  postingPaused: vi.fn(async () => false),
   find: vi.fn(),
   lockPendingPosts: vi.fn(async () => {}),
   countPending: vi.fn(async () => 0),

@@ -1,5 +1,6 @@
 import type { PostStore } from "@/app/_post/submitPost";
 import type { Prisma } from "@/generated/prisma/client";
+import { readPostingPaused } from "./siteSettings";
 import { lockPendingPosts } from "./sql/lockPendingPosts";
 
 // The Prisma store for posting an idea (#54). Works with a client or a transaction
@@ -7,10 +8,11 @@ import { lockPendingPosts } from "./sql/lockPendingPosts";
 // revision is a nested create, which Prisma writes atomically with the idea. The lock
 // lives as long as a transaction, so posting must be handed a transaction client (#257);
 // a plain client is fine for countPending alone.
-type Db = Pick<Prisma.TransactionClient, "user" | "idea" | "$queryRaw">;
+type Db = Pick<Prisma.TransactionClient, "user" | "idea" | "siteSetting" | "$queryRaw">;
 
 export function prismaPostStore(db: Db): PostStore {
   return {
+    postingPaused: () => readPostingPaused(db),
     lockPendingPosts: (authorId) => lockPendingPosts(db, authorId),
     countPending: (authorId) => db.idea.count({ where: { authorId, reviewStatus: "pending" } }),
     create: async (author, post) => {

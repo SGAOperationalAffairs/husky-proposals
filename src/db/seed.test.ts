@@ -18,7 +18,8 @@ describe("seed rows", () => {
       .filter(([, , body]) => /@updatedAt/.test(body ?? ""))
       .map(([, name]) => name)
       .sort();
-    expect(models).toEqual(["Idea", "Participation"]);
+    // SiteSetting (#213) is not seeded: its one row is inserted by its migration, which sets updated_at.
+    expect(models).toEqual(["Idea", "Participation", "SiteSetting"]);
 
     const rows = seedRows(FIXTURE_TIME);
     for (const row of rows.ideas) expect(row.updatedAt).toBeInstanceOf(Date);

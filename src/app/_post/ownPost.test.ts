@@ -23,8 +23,12 @@ function target(overrides: Partial<OwnPostTarget> = {}): OwnPostTarget {
   return { id: IDEA, authorId: AUTHOR, reviewStatus: "declined", latestVersion: 1, ...overrides };
 }
 
-function fakeStore(found: OwnPostTarget | null, options: { pending?: number; changed?: boolean } = {}) {
+function fakeStore(
+  found: OwnPostTarget | null,
+  options: { pending?: number; changed?: boolean; paused?: boolean } = {},
+) {
   return {
+    postingPaused: vi.fn(async () => options.paused ?? false),
     find: vi.fn(async () => found),
     lockPendingPosts: vi.fn(async () => {}),
     countPending: vi.fn(async () => options.pending ?? 0),
@@ -58,6 +62,17 @@ describe("resubmitPost (#56)", () => {
       }),
       revision: expect.objectContaining({ version: 3, category: "green_initiatives", submittedAt: NOW }),
     });
+  });
+
+  it("a paused resubmit is rejected before anything is read or written (#213)", async () => {
+    const store = fakeStore(target(), { paused: true });
+    expect(await resubmitPost(store, author, edit, NOW)).toEqual({
+      ok: false,
+      error: { code: "posting_paused" },
+    });
+    expect(store.find).not.toHaveBeenCalled();
+    expect(store.lockPendingPosts).not.toHaveBeenCalled();
+    expect(store.resubmit).not.toHaveBeenCalled();
   });
 
   it("takes the author's lock before it counts pending posts (#257)", async () => {
@@ -142,6 +157,12 @@ describe("withdrawPost (#56)", () => {
     const store = fakeStore(target({ reviewStatus }));
     expect(await withdrawPost(store, author, { ideaId: IDEA })).toEqual({ ok: true, id: IDEA });
     expect(store.withdraw).toHaveBeenCalledWith({ ideaId: IDEA, from: reviewStatus });
+  });
+
+  it("a paused site still lets the author withdraw (#213)", async () => {
+    const store = fakeStore(target({ reviewStatus: "declined" }), { paused: true });
+    expect(await withdrawPost(store, author, { ideaId: IDEA })).toEqual({ ok: true, id: IDEA });
+    expect(store.postingPaused).not.toHaveBeenCalled();
   });
 
   it("a non-author gets not_found and nothing is written", async () => {
