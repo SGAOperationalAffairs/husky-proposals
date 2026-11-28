@@ -6,6 +6,7 @@ import { usePostUpdate, type UpdateTargetData } from "@/app/_updates/usePostUpda
 import type { UpdateRowData } from "@/app/_updates/present";
 import { BoardChip } from "@/components/BoardChip";
 import { Button } from "@/components/Button";
+import { GuideLink } from "@/components/GuideLink";
 import { SelectField, TextArea } from "@/components/Field";
 import { daysAgoText } from "@/core/days";
 import { UpdateList, capitalize } from "@/components/UpdateList";
@@ -308,7 +309,9 @@ export function UpdatesView({
             </div>
           </div>
         </div>
-        <p className="text-xs text-muted">Click on an idea to post an update.</p>
+        <p className="text-xs text-muted">
+          Click on an idea to post an update. <GuideLink>How updates work</GuideLink>
+        </p>
         {/* An idea that left the list after a refresh (no longer in progress) has no row to
             carry its message, so it shows here. */}
         {orphanError && (

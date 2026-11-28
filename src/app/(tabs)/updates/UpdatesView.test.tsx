@@ -10,6 +10,7 @@ vi.mock("next/navigation", () => ({ useRouter: () => ({ refresh }) }));
 vi.mock("@/components/Toast", () => ({ useToast: () => toast }));
 vi.mock("@/app/_updates/actions", () => ({ postUpdateAction: (arg: unknown) => postUpdateAction(arg) }));
 
+import { LEADER_GUIDE_URL } from "@/components/GuideLink";
 import { UpdatesView } from "./UpdatesView";
 import { sampleUpdateRows } from "./sample";
 
@@ -53,6 +54,18 @@ async function click(element: HTMLElement) {
     fireEvent.click(element);
   });
 }
+
+describe("the leader guide link (#217)", () => {
+  it("shows in the help line with ideas, and with none", () => {
+    for (const rows of [sampleRows(), []]) {
+      render(<UpdatesView rows={rows} boards={ALL_BOARDS} />);
+      expect(screen.getByRole("link", { name: "How updates work" }).getAttribute("href")).toBe(
+        LEADER_GUIDE_URL,
+      );
+      cleanup();
+    }
+  });
+});
 
 // The Updates tab (#130): due ideas first, a click on an idea's title opens its panel, and
 // posting goes through the one hook.

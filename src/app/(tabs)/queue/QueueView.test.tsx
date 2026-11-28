@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ApprovedRowData, ReviewRowData } from "@/app/_review/present";
+import { LEADER_GUIDE_URL } from "@/components/GuideLink";
 import { ToastProvider } from "@/components/Toast";
 import { QueueView } from "./QueueView";
 
@@ -51,6 +52,21 @@ function view(review: { pending: ReviewRowData[]; approved: ApprovedRowData[] })
 
 // The chips switch between the two lists (#221): one is on screen at a time.
 const showApproved = () => fireEvent.click(screen.getByRole("button", { name: "Recently approved" }));
+
+describe("the leader guide link (#217)", () => {
+  it("shows above the chips with a list, and with none", () => {
+    for (const review of [
+      { pending, approved },
+      { pending: [], approved: [] },
+    ]) {
+      view(review);
+      expect(
+        screen.getByRole("link", { name: "Read the guide for chairs and directors" }).getAttribute("href"),
+      ).toBe(LEADER_GUIDE_URL);
+      cleanup();
+    }
+  });
+});
 
 describe("the queue's chips (#221)", () => {
   it("shows To review first, and only that list", () => {
