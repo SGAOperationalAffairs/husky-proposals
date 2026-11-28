@@ -13,6 +13,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "check:styles": "node scripts/check-styles.mjs",
+    "ui:check": "node scripts/ui-check.mjs guards",
+    "ui:render": "node scripts/render-screens.mjs",
     "deps:check": "node scripts/check-deps.mjs",
     "test": "vitest run",
     "test:database": "vitest run --project database",

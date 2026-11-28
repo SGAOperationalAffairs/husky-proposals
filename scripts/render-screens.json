@@ -1,0 +1,10 @@
+{
+  "screens": [
+    { "name": "playground", "path": "/playground" },
+    { "name": "ideas", "path": "/" },
+    {
+      "name": "sign-in",
+      "path": "/sign-in"
+    }
+  ]
+}
