@@ -13,14 +13,15 @@ import { BOARD_CODES, BOARDS, type BoardCode } from "@/core/boards";
 import { STATUS_LABELS, WALL_STATUSES } from "@/core/statuses";
 import { filterIdeas, ideasHref, parseIdeasQuery, SORTS, type IdeasQuery } from "./filter";
 import { arrivalSteps } from "./arrival";
-import { useLocalTaps } from "./useLocalTaps";
+import { useTaps } from "@/app/_taps/useTaps";
+import type { ViewerTaps } from "@/app/_taps/viewerTaps";
 
 // The wall of posters with its board chips and filters (#61, #55). The ideas
 // arrive once; every search, sort, and chip filters them here and redraws
 // only the cards, with no request to the server. The URL still changes, through
 // history.pushState, which Next keeps in step with useSearchParams, so filtered
 // walls can be shared and Back works.
-type Props = { ideas: IdeaCardData[] };
+type Props = { ideas: IdeaCardData[]; viewer: ViewerTaps };
 
 // The page this wall is on, for chip links and the form without JavaScript.
 const path = "/";
@@ -32,7 +33,7 @@ const SORT_OPTIONS = Object.entries(SORTS).map(([value, label]) => ({ value, lab
 // No Closed option: closed ideas are off the wall (#237).
 const STATUS_OPTIONS = WALL_STATUSES.map((s) => ({ value: s, label: STATUS_LABELS[s] }));
 
-export function IdeaWall({ ideas }: Props) {
+export function IdeaWall({ ideas, viewer }: Props) {
   const params = useSearchParams();
   const urlKey = params.toString();
   // The filters update in the same click, so dropdowns never flick back while
@@ -55,7 +56,7 @@ export function IdeaWall({ ideas }: Props) {
     window.history.pushState(null, "", href);
   };
 
-  const taps = useLocalTaps();
+  const taps = useTaps(viewer);
   const shown = useMemo(() => filterIdeas(ideas, query), [ideas, query]);
   // Cards are the default; the list is one click away (#138).
   const view = query.view ?? "cards";

@@ -4,7 +4,8 @@ import { PAGE } from "@/components/pageTransition";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 import { Reveal } from "@/components/Reveal";
-import { LocalSupportPair } from "@/app/_ideas/LocalSupportPair";
+import { loadViewerTaps } from "@/app/_taps/loadViewerTaps";
+import { TapsSupportPair } from "@/app/_taps/TapsSupportPair";
 import { LeaderIdeaSection } from "@/app/_review/LeaderIdeaSection";
 import { getIdea, parseIdeasNumber, type IdeaPageData } from "@/app/_ideas/data";
 import { CopyLink } from "@/components/CopyLink";
@@ -54,8 +55,13 @@ export default function IdeaPage({ params }: PageProps<"/ideas/[number]">) {
 
 async function Idea({ params }: { params: PageProps<"/ideas/[number]">["params"] }) {
   const number = parseIdeasNumber((await params).number);
-  const idea = number === undefined ? undefined : await getIdea(number);
-  if (!idea) notFound();
+  // The idea is cached and the same for everyone; the viewer's own taps are read per
+  // request beside it, never inside it (#102).
+  const [idea, viewer] =
+    number === undefined
+      ? [undefined, undefined]
+      : await Promise.all([getIdea(number), loadViewerTaps(number)]);
+  if (!idea || !viewer) notFound();
   const board = BOARDS[idea.board];
 
   return (
@@ -85,7 +91,7 @@ async function Idea({ params }: { params: PageProps<"/ideas/[number]">["params"]
           </p>
           {takesSupport(idea.status) && (
             <>
-              <LocalSupportPair ideaNumber={idea.number} board={idea.board} />
+              <TapsSupportPair ideaNumber={idea.number} board={idea.board} viewer={viewer} />
               <p className="text-sm">
                 &ldquo;I&rsquo;ll participate&rdquo; tells SGA you would help work on this if it moves
                 forward.
