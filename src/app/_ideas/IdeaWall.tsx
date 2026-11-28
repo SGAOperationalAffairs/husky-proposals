@@ -56,7 +56,7 @@ export function IdeaWall({ ideas, viewer }: Props) {
     window.history.pushState(null, "", href);
   };
 
-  const taps = useTaps(viewer);
+  const taps = useTaps(viewer, { boardOf: (n) => ideas.find((i) => i.number === n)?.board });
   const shown = useMemo(() => filterIdeas(ideas, query), [ideas, query]);
   // Cards are the default; the list is one click away (#138).
   const view = query.view ?? "cards";

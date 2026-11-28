@@ -46,7 +46,7 @@ afterEach(() => {
 });
 
 function Harness({ viewer }: { viewer: ViewerTaps }) {
-  const t = useTaps(viewer, { navigate, now })(131, "DAB");
+  const t = useTaps(viewer, { navigate, now, boardOf: () => "DAB" })(131, "DAB");
   return (
     <>
       <button type="button" onClick={() => t.onSupportChange(true)}>
@@ -235,7 +235,10 @@ describe("useTaps (#102)", () => {
       expect(setSupport).toHaveBeenCalledTimes(1);
       expect(setSupport).toHaveBeenCalledWith({ number: 131, supported: true });
       expect(state()).toBe("support:on participate:off");
-      expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: supportOnText(131) }));
+      // R1-L1: the toast after sign-in carries the board color like every other toast.
+      expect(toast).toHaveBeenCalledWith(
+        expect.objectContaining({ title: supportOnText(131), board: "DAB" }),
+      );
       expect(loadTaps(NOW)).toEqual([]);
     });
 

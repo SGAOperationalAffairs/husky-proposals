@@ -15,6 +15,6 @@ export function TapsSupportPair({
   board: BoardCode;
   viewer: ViewerTaps;
 }) {
-  const taps = useTaps(viewer);
+  const taps = useTaps(viewer, { boardOf: () => board });
   return <SupportPair look="buttons" ideaNumber={ideaNumber} board={board} {...taps(ideaNumber, board)} />;
 }

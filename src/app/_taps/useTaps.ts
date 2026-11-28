@@ -31,7 +31,12 @@ import type { ViewerTaps } from "./viewerTaps";
 // sign-in. Sample mode (local and test runs with no database): taps are held in the page
 // and toasted, and no action is called, as before.
 type Taps = Record<number, boolean>;
-type Options = { navigate?: (href: string) => void; now?: () => Date };
+// `boardOf` finds an idea's board for a toast whose tap was saved without one (#102).
+type Options = {
+  navigate?: (href: string) => void;
+  now?: () => Date;
+  boardOf?: (number: number) => BoardCode | undefined;
+};
 
 // A full navigation, because /sign-in redirects off the site (#177).
 const goTo = (href: string) => window.location.assign(href);
@@ -39,7 +44,7 @@ const clock = () => new Date();
 
 const toTaps = (numbers: number[]): Taps => Object.fromEntries(numbers.map((n) => [n, true]));
 
-export function useTaps(viewer: ViewerTaps, { navigate = goTo, now = clock }: Options = {}) {
+export function useTaps(viewer: ViewerTaps, { navigate = goTo, now = clock, boardOf }: Options = {}) {
   const toast = useToast();
   const [supported, setSupported] = useState<Taps>(() => toTaps(viewer.supported));
   const [participating, setParticipating_] = useState<Taps>(() => toTaps(viewer.participating));
@@ -130,7 +135,7 @@ export function useTaps(viewer: ViewerTaps, { navigate = goTo, now = clock }: Op
         const { kind, number } = outcome.tap;
         if (outcome.status === "applied") {
           setPressed(kind, number, true);
-          confirmation(kind, number, true);
+          confirmation(kind, number, true, boardOf?.(number));
         } else if (outcome.status === "dropped") {
           toast({ id: `saved-${kind}-${number}`, title: savedTapDroppedText(number, outcome.code) });
         } else if (!keptShown) {
