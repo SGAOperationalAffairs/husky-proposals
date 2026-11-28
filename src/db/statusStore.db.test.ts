@@ -127,7 +127,7 @@ describeWithDatabase("status changes (#98)", () => {
       await changeIdeaStatus(store, dabChair, "deliver", { ideaId: ideas.foodPantry.id }, NOW);
       await addFollowers(tx, ideas.foodPantry.id, 2);
       const updatesBefore = await tx.update.count({ where: { ideaId: ideas.foodPantry.id } });
-      const ideaEventsBefore =await tx.emailOutbox.count({ where: { type: "idea_event" } });
+      const ideaEventsBefore = await tx.emailOutbox.count({ where: { type: "idea_event" } });
 
       const later = new Date(NOW.getTime() + 60_000);
       const result = await changeIdeaStatus(
