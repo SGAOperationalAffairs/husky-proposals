@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { BadgeCheck, ClipboardCheck, type LucideIcon } from "lucide-react";
 import { SelectField } from "@/components/Field";
+import { GuideLink } from "@/components/GuideLink";
 import type { BoardCode } from "@/core/boards";
 import type { ApprovedRowData, ReviewRowData } from "@/app/_review/present";
 import { ReviewList } from "./ReviewList";
@@ -31,6 +32,9 @@ export function QueueView({
 
   return (
     <div className="flex flex-col gap-6">
+      <p className="text-sm text-muted">
+        New to reviewing? <GuideLink>Read the guide for chairs and directors</GuideLink>.
+      </p>
       {/* The chips pick the list, the same look as My ideas' chips (#221), and the board
           filter sits on the same row, at the right (#221). Buttons, not tabs. */}
       <div className="flex flex-wrap items-center gap-3">
