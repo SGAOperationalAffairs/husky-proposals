@@ -1,12 +1,10 @@
 import type { UpdateStore } from "@/app/_updates/postUpdate";
 import type { Prisma } from "@/generated/prisma/client";
 import { isPublic } from "./ideaSelects";
-import { queueFollowerEmails } from "./outbox";
 
 // The Prisma store for board updates and check-ins (#130). Always handed a transaction
-// client: the update, the leader's user row, and any follower email rows land together or
-// not at all.
-type Tx = Pick<Prisma.TransactionClient, "idea" | "user" | "update" | "emailOutbox">;
+// client: the update and the leader's user row land together or not at all.
+type Tx = Pick<Prisma.TransactionClient, "idea" | "user" | "update">;
 
 export function prismaUpdateStore(tx: Tx): UpdateStore {
   return {
@@ -27,14 +25,14 @@ export function prismaUpdateStore(tx: Tx): UpdateStore {
       });
     },
 
-    record: async ({ ideaId, kind, body, authorId, now, notify }) => {
+    record: async ({ ideaId, kind, body, authorId, now }) => {
       const row = await tx.update.create({
         data: { ideaId, kind, body, authorId, createdAt: now },
         select: { id: true },
       });
-      // A check-in queues nothing, and this never queues the author's status email: an
-      // update is not a status change.
-      if (notify) await queueFollowerEmails(tx, { kind: "update", ideaId, updateId: row.id, body });
+      // Board updates show on the idea page. Follower email is paused (#310), so nothing is
+      // queued here, and an update never queues the author's status email: it is not a
+      // status change.
       return { updateId: row.id };
     },
   };

@@ -1,10 +1,10 @@
 import type { StatusStore } from "@/app/_status/changeIdeaStatus";
 import type { Prisma } from "@/generated/prisma/client";
 import { isPublic } from "./ideaSelects";
-import { queueFollowerEmails, queuePostStatusEmail } from "./outbox";
+import { queuePostStatusEmail } from "./outbox";
 
 // The Prisma store for start, hold, and deliver (#98). Always handed a transaction
-// client: the idea write, the system update, and the follower email rows land together
+// client: the idea write, the system update, and the author's email row land together
 // or not at all.
 type Tx = Pick<Prisma.TransactionClient, "idea" | "update" | "emailOutbox">;
 
@@ -49,8 +49,8 @@ export function prismaStatusStore(tx: Tx): StatusStore {
         data: { ideaId, kind: update.kind, body: update.body, authorId: null },
         select: { id: true },
       });
-      await queueFollowerEmails(tx, event);
-      // The author's own email for the same change, in the same transaction (#211).
+      // Follower email is paused (#310), so only the author's own email is queued: the one
+      // for the same change, in the same transaction (#211).
       await queuePostStatusEmail(tx, event);
       return { updateId: row.id };
     },
