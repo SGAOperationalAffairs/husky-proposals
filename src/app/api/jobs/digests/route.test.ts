@@ -1,14 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-// The route's own checks (#212): a request without the job secret never reaches the
-// database or the pass. The pass itself runs against Postgres in digest.db.test.ts.
+// The route's own checks (#212, paused in #310): a request without the job secret never
+// reaches anything, and neither does one with it. The database and the pass stay mocked so
+// the test fails if the route ever calls them again. The pass itself runs against Postgres
+// in digest.db.test.ts.
 const SECRET = "s".repeat(40);
-const LINK_SECRET = "l".repeat(40);
 let environment: {
   APP_ENV: string;
   DATABASE_URL?: string;
   JOBS_SECRET?: string;
-  EMAIL_LINK_SECRET?: string;
 };
 const tx = { marker: "tx" };
 const transaction = vi.fn(async (fn: (client: unknown) => Promise<unknown>) => fn(tx));
@@ -32,7 +32,6 @@ describe("POST /api/jobs/digests (#212)", () => {
       APP_ENV: "dev",
       DATABASE_URL: "postgresql://user:pw@host-pooler.example.com/db",
       JOBS_SECRET: SECRET,
-      EMAIL_LINK_SECRET: LINK_SECRET,
     };
     db.mockClear();
     transaction.mockClear();
@@ -64,29 +63,13 @@ describe("POST /api/jobs/digests (#212)", () => {
     expect(queueDigests).not.toHaveBeenCalled();
   });
 
-  it("fails the run, and queues nothing, when the link secret is not set", async () => {
-    environment.EMAIL_LINK_SECRET = undefined;
-    const { POST } = await import("./route");
-    await expect(POST(post(authorized))).rejects.toThrow(/EMAIL_LINK_SECRET/);
-    expect(db).not.toHaveBeenCalled();
-    expect(queueDigests).not.toHaveBeenCalled();
-  });
-
-  it("fails the run, and queues nothing, in a run with no database", async () => {
-    environment = { APP_ENV: "local", JOBS_SECRET: SECRET, EMAIL_LINK_SECRET: LINK_SECRET };
-    const { POST } = await import("./route");
-    await expect(POST(post(authorized))).rejects.toThrow(/no database/);
-    expect(db).not.toHaveBeenCalled();
-    expect(queueDigests).not.toHaveBeenCalled();
-  });
-
-  it("with the right secret calls the pass once, in one transaction, and answers its counts", async () => {
+  it("with the right secret answers paused, and never calls the database or the pass (#310)", async () => {
     const { POST } = await import("./route");
     const response = await POST(post(authorized));
     expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ ok: true, cohort: 215, queued: 120 });
-    expect(queueDigests).toHaveBeenCalledTimes(1);
-    expect(transaction).toHaveBeenCalledTimes(1);
-    expect(queueDigests).toHaveBeenCalledWith(tx, expect.any(Date), { linkSecret: LINK_SECRET });
+    expect(await response.json()).toEqual({ ok: true, paused: true, queued: 0 });
+    expect(db).not.toHaveBeenCalled();
+    expect(transaction).not.toHaveBeenCalled();
+    expect(queueDigests).not.toHaveBeenCalled();
   });
 });

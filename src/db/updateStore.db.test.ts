@@ -35,11 +35,10 @@ const staleFlag = async (tx: Prisma.TransactionClient, ideaId: string) =>
   (await tx.ideaStats.findUniqueOrThrow({ where: { ideaId } })).isStale;
 
 describeWithDatabase("posting an update (#130)", () => {
-  it("a board update writes the row with the leader as author, and one outbox row per follower", async () => {
+  it("a board update writes the row with the leader as author, and queues no email (#310)", async () => {
     await withSeed(async (tx) => {
       await addFollowers(tx, ideas.foodPantry.id, 2);
-      const followers = await tx.follow.count({ where: { ideaId: ideas.foodPantry.id } });
-      const outboxBefore = await tx.emailOutbox.count({ where: { type: "idea_event" } });
+      const outboxBefore = await tx.emailOutbox.count();
 
       const now = new Date();
       const result = await postUpdate(
@@ -60,7 +59,7 @@ describeWithDatabase("posting an update (#130)", () => {
         authorId: users.dabChair.id,
         createdAt: now,
       });
-      expect(await tx.emailOutbox.count({ where: { type: "idea_event" } })).toBe(outboxBefore + followers);
+      expect(await tx.emailOutbox.count()).toBe(outboxBefore);
     });
   });
 

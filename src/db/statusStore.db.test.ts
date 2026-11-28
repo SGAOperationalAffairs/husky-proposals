@@ -32,10 +32,10 @@ async function addFollowers(tx: Prisma.TransactionClient, ideaId: string, count:
 }
 
 describeWithDatabase("status changes (#98)", () => {
-  it("holding writes the reason, one system update, and one outbox row per follower", async () => {
+  it("holding writes the reason, one system update, and queues no follower email (#310)", async () => {
     await withSeed(async (tx) => {
       await addFollowers(tx, ideas.lateNightDining.id, 2);
-      const outboxBefore = await tx.emailOutbox.count();
+      const ideaEventsBefore = await tx.emailOutbox.count({ where: { type: "idea_event" } });
       const updatesBefore = await tx.update.count({ where: { ideaId: ideas.lateNightDining.id } });
 
       const result = await changeIdeaStatus(
@@ -63,8 +63,7 @@ describeWithDatabase("status changes (#98)", () => {
         authorId: null,
         body: "The Dining Advisory Board put this idea on hold: It needs more information first.",
       });
-      // The seed already follows this idea once, so the new rows are the two added.
-      expect(await tx.emailOutbox.count()).toBeGreaterThanOrEqual(outboxBefore + 2);
+      expect(await tx.emailOutbox.count({ where: { type: "idea_event" } })).toBe(ideaEventsBefore);
     });
   });
 
@@ -122,13 +121,13 @@ describeWithDatabase("status changes (#98)", () => {
     });
   });
 
-  it("reopening a delivered idea clears deliveredAt, writes one update, and queues the followers (#126)", async () => {
+  it("reopening a delivered idea clears deliveredAt, writes one update, and queues no follower email (#126, #310)", async () => {
     await withSeed(async (tx) => {
       const store = prismaStatusStore(tx);
       await changeIdeaStatus(store, dabChair, "deliver", { ideaId: ideas.foodPantry.id }, NOW);
       await addFollowers(tx, ideas.foodPantry.id, 2);
       const updatesBefore = await tx.update.count({ where: { ideaId: ideas.foodPantry.id } });
-      const outboxBefore = await tx.emailOutbox.count({ where: { type: "idea_event" } });
+      const ideaEventsBefore = await tx.emailOutbox.count({ where: { type: "idea_event" } });
 
       const later = new Date(NOW.getTime() + 60_000);
       const result = await changeIdeaStatus(
@@ -150,9 +149,7 @@ describeWithDatabase("status changes (#98)", () => {
         orderBy: { createdAt: "desc" },
       });
       expect(latest.body).toBe("The Dining Advisory Board reopened this idea.");
-      expect(await tx.emailOutbox.count({ where: { type: "idea_event" } })).toBeGreaterThanOrEqual(
-        outboxBefore + 2,
-      );
+      expect(await tx.emailOutbox.count({ where: { type: "idea_event" } })).toBe(ideaEventsBefore);
     });
   });
 
@@ -286,8 +283,8 @@ describeWithDatabase("status changes (#98)", () => {
 
   it("an author who follows their own idea gets the post_status email and no idea_event row (#211)", async () => {
     await withSeed(async (tx) => {
-      // lateNightDining is held from collecting_support. The seed already has users.student
-      // following it, so with the author and one more follower added, two non-authors follow.
+      // lateNightDining is held from collecting_support, with the author and two other
+      // followers on it. Follower email is paused (#310), so only the author's row is queued.
       const author = users.anonymousAuthor.id;
       await tx.follow.create({ data: buildFollow({ userId: author, ideaId: ideas.lateNightDining.id }) });
       await addFollowers(tx, ideas.lateNightDining.id, 1);
@@ -302,7 +299,7 @@ describeWithDatabase("status changes (#98)", () => {
       expect(result.ok).toBe(true);
       expect(await tx.emailOutbox.count({ where: { userId: author, type: "post_status" } })).toBe(1);
       expect(await tx.emailOutbox.count({ where: { userId: author, type: "idea_event" } })).toBe(0);
-      expect(await tx.emailOutbox.count({ where: { type: "idea_event" } })).toBe(ideaEventsBefore + 2);
+      expect(await tx.emailOutbox.count({ where: { type: "idea_event" } })).toBe(ideaEventsBefore);
     });
   });
 
