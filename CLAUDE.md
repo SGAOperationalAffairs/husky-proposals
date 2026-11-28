@@ -106,7 +106,7 @@ Targets (see `docs/timeline.md`):
 - the SGA queue;
 - start, hold, and deliver;
 - update reminders (flag an in-progress idea that misses its board's cadence);
-- email to followers;
+- email only for decisions on a student's own post and reminders to the campus affairs address. Updates for followers go on the site, and broad updates go through the SGA newsletter, not email;
 - the "I'll participate" tap with a simple list of names;
 - a copy-link share.
 
@@ -141,7 +141,7 @@ Decided October 22, 2026 (PRD D20, with reasons and what was turned down in the 
 | Database access | Prisma 7 with the Postgres adapter: pooled connection at runtime, direct connection for migrations |
 | Sign-in | SGAuth, through `@nusgaops/sgauth`. A local and test stand-in only; the app refuses to start with it anywhere else |
 | Email | Resend, behind a provider-neutral `sendEmail()` and an outbox |
-| Hosting | Vercel at `proposals.northeasternsga.com`, with previews at `proposals-dev.northeasternsga.com`. The plan (Hobby or a team plan) is still to confirm with Eli |
+| Hosting | Vercel at `proposals.northeasternsga.com`, with the dev site at `dev.proposals.northeasternsga.com`. The plan (Hobby or a team plan) is still to confirm with Eli |
 | Scheduled jobs | GitHub Actions calling secret-protected routes (no Vercel cron) |
 | Styling | Tailwind 4 with its default theme reset, so only our tokens exist (`design/tokens.css` mapped through `@theme`). Base UI for unstyled, accessible primitives. No shadcn styling. Decided October 23, 2026 (#20) |
 | Validation | zod for every input and every outside response |
